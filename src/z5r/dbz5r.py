@@ -38,6 +38,9 @@ class DbZ5R:
     def db_connect(self):
         self._con = pymysql.connect(host=self._host, user=self._login, password=self._password, database=self._db)
 
+    def db_close(self):
+        self._con.close()
+
     def db_check_create_db_schema(self):
         self._con = pymysql.connect(host=self._host, user=self._login, password=self._password)
         cursor = self._con.cursor()
@@ -324,73 +327,33 @@ class DbZ5R:
             else:
                 return [f"{'{:012X}'.format(row[1][0])}" for row in enumerate(rows, 1)]
 
-    def get_reg_user_card_events_per_day(self, time_date):
-        time_date_str = time_date.strftime('%Y-%m-%d %H:%M:%S')
-        self.db_connect()
-        with self._con:
-            cursor = self._con.cursor()
+    def get_reg_user_card_events_per_day(self, first_date: str, last_date: str):
+        cursor = self._con.cursor()
+        cursor.execute("SELECT DATE(DT), Name, MIN(CardId), MIN(TIME(DT)), MAX(TIME(DT)) "
+                       "FROM DIR_User INNER JOIN OPT_User_Cards ON DIR_User.ID = OPT_User_Cards.ID_User "
+                       "INNER JOIN DIR_Card ON DIR_Card.ID = OPT_User_Cards.ID_Card "
+                       "INNER JOIN REG_Event ON CardId = AnyCardId "
+                       f"WHERE '{first_date}' <= DT AND DT <= '{last_date}' GROUP BY Name, DATE(DT) ORDER BY DATE(DT), NAME;")
+        rows = cursor.fetchall()
+        return list() if rows is None or len(rows) == 0 else rows
 
-            cursor.execute(f'SELECT DIR_User.Name, MIN(CardId), MIN(DT), MAX(DT) FROM DIR_User '
-                           f'INNER JOIN OPT_User_Cards ON DIR_User.ID = OPT_User_Cards.ID_User '
-                           f'INNER JOIN DIR_Card ON DIR_Card.ID=OPT_User_Cards.ID_Card INNER JOIN REG_Event ON '
-                           f'DIR_Card.CardId=AnyCardId WHERE DATE(DT)=DATE(\'{time_date_str}\') '
-                           f'GROUP BY Name ORDER BY Name')
+    def get_free_reg_cards_events_per_day(self, first_date: str, last_date: str):
+        cursor = self._con.cursor()
+        cursor.execute("SELECT DATE(DT), CardId, MIN(TIME(DT)), MAX(TIME(DT)) FROM DIR_Card "
+                       "INNER JOIN REG_Event ON CardId=AnyCardId "
+                       "WHERE DIR_Card.ID NOT IN (SELECT ID_Card FROM OPT_User_Cards) "
+                       f"AND '{first_date}' <= DT AND DT <= '{last_date}' GROUP BY CardId, DATE(DT) ORDER BY DATE(DT), CardId;")
+        rows = cursor.fetchall()
+        return list() if rows is None or len(rows) == 0 else rows
 
-            rows = cursor.fetchall()
-            if rows is None or len(rows) == 0:
-                return list()
-            else:
-                ret_list = list()
-                for row in enumerate(rows, 1):
-                    name = row[1][0]
-                    card = '{:012X}'.format(row[1][1])
-                    min_dt = row[1][2].strftime('%H:%M:%S')
-                    max_dt = row[1][3].strftime('%H:%M:%S')
-                    ret_list.append([name, card, min_dt, max_dt])
-                return ret_list
-
-    def get_free_reg_cards_events_per_day(self, time_date):
-        time_date_str = time_date.strftime('%Y-%m-%d %H:%M:%S')
-        self.db_connect()
-        with self._con:
-            cursor = self._con.cursor()
-            cursor.execute(f'SELECT CardId, MIN(DT), MAX(DT) FROM DIR_Card INNER JOIN REG_Event ON CardId=AnyCardId '
-                           f'WHERE DIR_Card.ID NOT IN (SELECT ID_Card FROM OPT_User_Cards) '
-                           f'AND DATE(DT)=DATE(\'{time_date_str}\') '
-                           f'GROUP BY CardId ORDER BY CardId ')
-            rows = cursor.fetchall()
-            if rows is None or len(rows) == 0:
-                return list()
-            else:
-                ret_list = list()
-                for row in enumerate(rows, 1):
-                    card = '{:012X}'.format(row[1][0])
-                    min_dt = row[1][1].strftime('%H:%M:%S')
-                    max_dt = row[1][2].strftime('%H:%M:%S')
-                    ret_list.append([card, min_dt, max_dt])
-                return ret_list
-
-    def get_unregistered_cards_events_per_day(self, time_date):
-        time_date_str = time_date.strftime('%Y-%m-%d %H:%M:%S')
-        self.db_connect()
-        with self._con:
-            cursor = self._con.cursor()
-            cursor.execute(f'SELECT AnyCardId, MIN(DT), MAX(DT) FROM REG_Event WHERE  NOT ISNULL(AnyCardId) '
-                           f'AND AnyCardId <> 0 AND AnyCardId NOT IN (SELECT CardId FROM DIR_Card) '
-                           f'AND DATE(DT)=DATE(\'{time_date_str}\') '
-                           f'GROUP BY AnyCardId ORDER BY AnyCardId')
-            rows = cursor.fetchall()
-
-            if rows is None or len(rows) == 0:
-                return list()
-            else:
-                ret_list = list()
-                for row in enumerate(rows, 1):
-                    card = '{:012X}'.format(row[1][0])
-                    min_dt = row[1][1].strftime('%H:%M:%S')
-                    max_dt = row[1][2].strftime('%H:%M:%S')
-                    ret_list.append([card, min_dt, max_dt])
-                return ret_list
+    def get_unregistered_cards_events_per_day(self, first_date: str, last_date: str):
+        cursor = self._con.cursor()
+        cursor.execute("SELECT DATE(DT), AnyCardId, MIN(TIME(DT)), MAX(TIME(DT)) FROM REG_Event WHERE NOT ISNULL(AnyCardId) "
+                       "AND AnyCardId <> 0 AND AnyCardId NOT IN (SELECT CardId FROM DIR_Card) "
+                       f"AND '{first_date}' <= DT AND DT <= '{last_date}' "
+                       "GROUP BY AnyCardId, DATE(DT) ORDER BY DATE(DT), AnyCardId;")
+        rows = cursor.fetchall()
+        return list() if rows is None or len(rows) == 0 else rows
 
     def get_any_events_per_day(self, time_date, controller_sn):
         cnt_flt = ' AND Controller={}'.format(controller_sn)

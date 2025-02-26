@@ -57,6 +57,7 @@ def get_attendance_page():
     <a href="/attendance_filter">Attendance by filter</a>
     </div>
     """
+
     tail = """
 
     <script>
@@ -79,16 +80,33 @@ def get_attendance_page():
     </body>
     </html>
     """
-    answer = head
-    # Start date of event collapsible view
-    start = datetime.now() - timedelta(days=(DAY_TO_SHOW-1))
-    for i in range(0, DAY_TO_SHOW):
-        day = start + timedelta(days=i)
 
-        dbcon = DbZ5R()
-        users_cards = dbcon.get_reg_user_card_events_per_day(day)
-        free_cards = dbcon.get_free_reg_cards_events_per_day(day)
-        un_cards = dbcon.get_unregistered_cards_events_per_day(day)
+    answer = head
+
+    dbcon = DbZ5R()
+    dbcon.db_connect()
+
+    total_start = datetime.now()
+
+    start = datetime.now() - timedelta(days=(DAY_TO_SHOW - 1))
+    first_day = start.strftime("%Y-%m-%d")
+    last_day = datetime.now().strftime("%Y-%m-%d")
+
+    start_time = datetime.now()
+    user_cards = dbcon.get_reg_user_card_events_per_day(first_day, last_day)
+    print("\n____time to get user cards", datetime.now() - start_time)
+
+    start_time = datetime.now()
+    free_cards = dbcon.get_free_reg_cards_events_per_day(first_day, last_day)
+    print("\n____time to get free cards", datetime.now() - start_time)
+
+    start_time = datetime.now()
+    un_cards = dbcon.get_unregistered_cards_events_per_day(first_day, last_day)
+    print("\n____time to get unreg cards", datetime.now() - start_time)
+
+    for day_i in range(0, DAY_TO_SHOW):
+        day = start + timedelta(days=day_i)
+        day = day.date()
 
         answer += '<button type="button" class="collapsible">{}</button>'.format(day.strftime('%d %b'))
         answer += '<table class="content">'
@@ -100,31 +118,36 @@ def get_attendance_page():
         <th>Last event</th>
         </tr>"""
 
-        for card in users_cards:
-            answer += '<tr><td style="text-align:left">{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>'.format(
-                card[0],
-                card[1],
-                em_marine(card[1]),
-                card[2],
-                card[3]
-                )
-        for card in free_cards:
-            answer += '<tr><td style="text-align:left">{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>'.format(
-                '[Резерв]',
-                int(card[0]),
-                em_marine(card[0]),
-                card[1],
-                card[2]
-            )
-        for card in un_cards:
-            answer += '<tr><td style="text-align:left">{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>'.format(
-                '[Не зарегистрирована]',
-                card[0],
-                em_marine(card[0]),
-                card[1],
-                card[2]
-            )
-        answer += '</table>'
+        for i, card in enumerate(user_cards):
+            if card[0] != day:
+                user_cards = user_cards[i:]
+                break
 
+            card_id = "{:012X}".format(card[2])
+            answer += '<tr><td style="text-align:left">{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>'.format(
+                card[1], card_id, em_marine(card_id), card[3], card[4])
+
+        for i, card in enumerate(free_cards):
+            if card[0] != day:
+                free_cards = free_cards[i:]
+                break
+
+            card_id = "{:012X}".format(card[1])
+            answer += '<tr><td style="text-align:left">{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>'.format(
+                "[Резерв]", card_id, em_marine(card_id), card[2], card[3])
+
+        for i, card in enumerate(un_cards):
+            if card[0] != day:
+                un_cards = un_cards[i:]
+                break
+
+            card_id = "{:012X}".format(card[1])
+            answer += '<tr><td style="text-align:left">{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>'.format(
+                "[Не зарегистрирована]", card_id, em_marine(card_id), card[2], card[3])
+
+        answer += "</table>"
+
+    print("\n_____Total time", datetime.now() - total_start)
+    dbcon.db_close()
     answer += tail
     return answer
