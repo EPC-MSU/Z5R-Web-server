@@ -4,7 +4,7 @@ from src.z5r.users_page import _get_user_cards_list
 from src.z5r.dbz5r import DbZ5R
 import os
 import binascii
-from datetime import datetime
+from datetime import datetime, timedelta
 
 
 os.chdir(os.path.dirname(__file__) + '/..')
@@ -194,9 +194,12 @@ class TestDbZ5R(TestCase):
             date = datetime.now()
 
             # getting events of different types all for the date of today
-            dbcon.get_reg_user_card_events_per_day(date)
-            dbcon.get_free_reg_cards_events_per_day(date)
-            dbcon.get_unregistered_cards_events_per_day(date)
+            prev_date = date - timedelta(days=1)
+            first_date = prev_date.strftime("%Y-%m-%d")
+            last_date = date.strftime("%Y-%m-%d")
+            dbcon.get_events_for_registered_cards(first_date, last_date)
+            dbcon.get_events_for_free_cards(first_date, last_date)
+            dbcon.get_events_for_unregistered_cards(first_date, last_date)
 
         except Exception:
             self.assertTrue(False)

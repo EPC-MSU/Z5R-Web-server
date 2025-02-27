@@ -3,6 +3,7 @@ from datetime import timedelta
 from .common import em_marine
 from .dbz5r import DbZ5R
 
+
 DAY_TO_SHOW = 21
 
 
@@ -86,23 +87,12 @@ def get_attendance_page():
     dbcon = DbZ5R()
     dbcon.db_connect()
 
-    total_start = datetime.now()
-
     start = datetime.now() - timedelta(days=(DAY_TO_SHOW - 1))
     first_day = start.strftime("%Y-%m-%d")
     last_day = datetime.now().strftime("%Y-%m-%d")
-
-    start_time = datetime.now()
-    user_cards = dbcon.get_reg_user_card_events_per_day(first_day, last_day)
-    print("\n____time to get user cards", datetime.now() - start_time)
-
-    start_time = datetime.now()
-    free_cards = dbcon.get_free_reg_cards_events_per_day(first_day, last_day)
-    print("\n____time to get free cards", datetime.now() - start_time)
-
-    start_time = datetime.now()
-    un_cards = dbcon.get_unregistered_cards_events_per_day(first_day, last_day)
-    print("\n____time to get unreg cards", datetime.now() - start_time)
+    events_for_registered_cards = dbcon.get_events_for_registered_cards(first_day, last_day)
+    events_for_free_cards = dbcon.get_events_for_free_cards(first_day, last_day)
+    events_for_unregistered_cards = dbcon.get_events_for_unregistered_cards(first_day, last_day)
 
     for day_i in range(0, DAY_TO_SHOW):
         day = start + timedelta(days=day_i)
@@ -118,27 +108,27 @@ def get_attendance_page():
         <th>Last event</th>
         </tr>"""
 
-        for i, card in enumerate(user_cards):
+        for i, card in enumerate(events_for_registered_cards):
             if card[0] != day:
-                user_cards = user_cards[i:]
+                events_for_registered_cards = events_for_registered_cards[i:]
                 break
 
             card_id = "{:012X}".format(card[2])
             answer += '<tr><td style="text-align:left">{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>'.format(
                 card[1], card_id, em_marine(card_id), card[3], card[4])
 
-        for i, card in enumerate(free_cards):
+        for i, card in enumerate(events_for_free_cards):
             if card[0] != day:
-                free_cards = free_cards[i:]
+                events_for_free_cards = events_for_free_cards[i:]
                 break
 
             card_id = "{:012X}".format(card[1])
             answer += '<tr><td style="text-align:left">{}</td><td>{}</td><td>{}</td><td>{}</td><td>{}</td></tr>'.format(
                 "[Резерв]", card_id, em_marine(card_id), card[2], card[3])
 
-        for i, card in enumerate(un_cards):
+        for i, card in enumerate(events_for_unregistered_cards):
             if card[0] != day:
-                un_cards = un_cards[i:]
+                events_for_unregistered_cards = events_for_unregistered_cards[i:]
                 break
 
             card_id = "{:012X}".format(card[1])
@@ -147,7 +137,6 @@ def get_attendance_page():
 
         answer += "</table>"
 
-    print("\n_____Total time", datetime.now() - total_start)
     dbcon.db_close()
     answer += tail
     return answer

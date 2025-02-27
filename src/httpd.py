@@ -17,91 +17,91 @@ TCP_PORT = 80
 
 
 z5r_dict = dict()
-auth = ''
+auth = ""
 
 
 class HTTPRequestHandler(BaseHTTPRequestHandler):
+
     def __init__(self, *args, **kwargs):
         self._auth = base64.b64encode(auth.encode()).decode()
         super().__init__(*args, **kwargs)
 
     def do_HEAD(self):  # noqa
         self.send_response(200)
-        self.send_header('Content-type', 'text/html')
+        self.send_header("Content-type", "text/html")
         self.end_headers()
 
     def do_AUTHHEAD(self):  # noqa
         self.send_response(401)
-        self.send_header('WWW-Authenticate', 'Basic realm="Z5R Web control page"')
-        self.send_header('Content-type', 'text/html')
+        self.send_header("WWW-Authenticate", 'Basic realm="Z5R Web control page"')
+        self.send_header("Content-type", "text/html")
         self.end_headers()
 
     def _reply_page_and_headers(self, path, query):
-        answer = ''
-        if path == '/control':
+        if path == "/control":
             # Handle an action if any
             z5r.action_handler(query, z5r_dict)
             # Display control page
             answer = z5r.get_page(z5r_dict)
-        elif path == '/' or path == '' or path == '/attendance':
+        elif path == "/" or path == "" or path == "/attendance":
             answer = z5r.get_attendance_page()
-        elif path == '/users':
+        elif path == "/users":
             # Handle an action if any
             z5r.users_handler(query, z5r_dict)
             # Display control page
             answer = z5r.get_users_page()
-        elif path == '/attendance_filter':
+        elif path == "/attendance_filter":
             answer = z5r.get_attendance_filter_page(query)
         else:
-            raise ValueError('Path not found.')
+            raise ValueError("Path not found.")
 
         self.do_HEAD()
         answer = z5r.inject_top_bar(answer)
-        self.wfile.write(answer.encode('utf-8'))
+        self.wfile.write(answer.encode("utf-8"))
 
     def do_GET(self):  # noqa
-        if self.headers.get('Authorization') is None:
+        if self.headers.get("Authorization") is None:
             self.do_AUTHHEAD()
-            self.wfile.write(b'no auth header received')
-        elif self.headers.get('Authorization') == 'Basic ' + self._auth:
+            self.wfile.write(b"no auth header received")
+        elif self.headers.get("Authorization") == "Basic " + self._auth:
             # Parse and process parameters in URL
             parsed = urlparse(self.path)
             try:
                 self._reply_page_and_headers(parsed.path, parse_qs(parsed.query, keep_blank_values=True))
             except ValueError:
-                self.send_error(404, 'Not found')
+                self.send_error(404, "Not found")
                 self.end_headers()
                 return
         else:
             self.do_AUTHHEAD()
-            self.wfile.write(self.headers.get('Authorization').encode('utf-8'))
-            self.wfile.write(b' not authenticated')
+            self.wfile.write(self.headers.get("Authorization").encode("utf-8"))
+            self.wfile.write(b" not authenticated")
 
     def do_POST(self):  # noqa
         parsed = urlparse(self.path)
-        if parsed.path == '/connect':
+        if parsed.path == "/connect":
             # Length must not exceed MAXIMUM_POST_LENGTH
-            msg_len = int(self.headers.get('Content-Length'))
+            msg_len = int(self.headers.get("Content-Length"))
             if msg_len > MAXIMUM_POST_LENGTH:
-                logging.error(self.headers.get('User-Agent', failobj='User-Agent not found')
-                              + ' sent POST request with length more than {}.'.format(MAXIMUM_POST_LENGTH))
-                self.send_error(400, 'Bad Request')
+                logging.error(self.headers.get("User-Agent", failobj="User-Agent not found")
+                              + " sent POST request with length more than {}.".format(MAXIMUM_POST_LENGTH))
+                self.send_error(400, "Bad Request")
 
             msg = self.rfile.read(msg_len)
-            logging.debug('Received: {}'.format(msg))
+            logging.debug("Received: {}".format(msg))
 
             # Did we receive a correct JSON
             try:
                 jsn = json.loads(msg)
             except ValueError:
-                logging.error(self.headers.get('User-Agent', failobj='User-Agent not found') +
-                              ' sent POST request that is not a JSON object.')
-                self.send_error(400, 'Bad Request')
+                logging.error(self.headers.get("User-Agent", failobj="User-Agent not found") +
+                              " sent POST request that is not a JSON object.")
+                self.send_error(400, "Bad Request")
                 return
 
-            sn = int(jsn.get('sn'))
-            device_type = jsn.get('type')
-            messages = jsn.get('messages')
+            sn = int(jsn.get("sn"))
+            device_type = jsn.get("type")
+            messages = jsn.get("messages")
             logging.debug('A request with serial number {} and device type {}'
                           ' was received with {} messages.'.format(sn, device_type, len(messages)))
 
@@ -110,25 +110,25 @@ class HTTPRequestHandler(BaseHTTPRequestHandler):
                 z5r_dict[sn].set_active()
 
             for msg_json in messages:
-                req_id = msg_json.get('id')
+                req_id = msg_json.get("id")
                 if req_id is None:
-                    logging.error('No id in {} from {} sn {}. Skipping message.'.format(msg_json, device_type, sn))
+                    logging.error("No id in {} from {} sn {}. Skipping message.".format(msg_json, device_type, sn))
                     continue
 
-                operation = msg_json.get('operation')  # Get operation type for processing
+                operation = msg_json.get("operation")  # Get operation type for processing
                 if operation is None:  # No operation means it is an answer from Z5R
-                    if msg_json.get('success') == 1:
-                        logging.debug('Success from {} sn {} on request id {}.'.format(device_type, sn, req_id))
+                    if msg_json.get("success") == 1:
+                        logging.debug("Success from {} sn {} on request id {}.".format(device_type, sn, req_id))
                         z5r_dict[sn].success(req_id)
                     else:
-                        logging.error('Unknown answer {} from {} sn {}.'.format(msg_json, device_type, sn))
+                        logging.error("Unknown answer {} from {} sn {}.".format(msg_json, device_type, sn))
 
-                elif operation == 'power_on':  # Power on operation is sent to make initialization
-                    logging.info('Power on from {} sn {} received.'.format(device_type, sn))
+                elif operation == "power_on":  # Power on operation is sent to make initialization
+                    logging.info("Power on from {} sn {} received.".format(device_type, sn))
                     z5r_dict[sn].power_on_handler(msg_json, req_id)
                     # Response is not required
 
-                elif operation == 'ping':  # Periodical signal to request data from server
+                elif operation == "ping":  # Periodical signal to request data from server
                     logging.debug('Ping from {} sn {} received.'.format(device_type, sn))
                     z5r_dict[sn].ping_handler(msg_json, req_id)
                     # Response is a list of messages

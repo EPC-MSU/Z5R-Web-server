@@ -327,30 +327,51 @@ class DbZ5R:
             else:
                 return [f"{'{:012X}'.format(row[1][0])}" for row in enumerate(rows, 1)]
 
-    def get_reg_user_card_events_per_day(self, first_date: str, last_date: str):
+    def get_events_for_registered_cards(self, first_date: str, last_date: str):
+        """
+        :param first_date: first date in format YYYY-MM-DD;
+        :param last_date: last date in format YYYY-MM-DD.
+        :return: list of events for registered cards between and including given dates.
+        """
+
         cursor = self._con.cursor()
         cursor.execute("SELECT DATE(DT), Name, MIN(CardId), MIN(TIME(DT)), MAX(TIME(DT)) "
                        "FROM DIR_User INNER JOIN OPT_User_Cards ON DIR_User.ID = OPT_User_Cards.ID_User "
                        "INNER JOIN DIR_Card ON DIR_Card.ID = OPT_User_Cards.ID_Card "
                        "INNER JOIN REG_Event ON CardId = AnyCardId "
-                       f"WHERE '{first_date}' <= DT AND DT <= '{last_date}' GROUP BY Name, DATE(DT) ORDER BY DATE(DT), NAME;")
+                       f"WHERE DATE(DT) BETWEEN '{first_date}' AND '{last_date}' GROUP BY Name, DATE(DT) "
+                       "ORDER BY DATE(DT), NAME;")
         rows = cursor.fetchall()
         return list() if rows is None or len(rows) == 0 else rows
 
-    def get_free_reg_cards_events_per_day(self, first_date: str, last_date: str):
+    def get_events_for_free_cards(self, first_date: str, last_date: str):
+        """
+        :param first_date: first date in format YYYY-MM-DD;
+        :param last_date: last date in format YYYY-MM-DD.
+        :return: list of events for free cards between and including given dates.
+        """
+
         cursor = self._con.cursor()
         cursor.execute("SELECT DATE(DT), CardId, MIN(TIME(DT)), MAX(TIME(DT)) FROM DIR_Card "
                        "INNER JOIN REG_Event ON CardId=AnyCardId "
                        "WHERE DIR_Card.ID NOT IN (SELECT ID_Card FROM OPT_User_Cards) "
-                       f"AND '{first_date}' <= DT AND DT <= '{last_date}' GROUP BY CardId, DATE(DT) ORDER BY DATE(DT), CardId;")
+                       f"AND DATE(DT) BETWEEN '{first_date}' AND '{last_date}' GROUP BY CardId, DATE(DT) "
+                       "ORDER BY DATE(DT), CardId;")
         rows = cursor.fetchall()
         return list() if rows is None or len(rows) == 0 else rows
 
-    def get_unregistered_cards_events_per_day(self, first_date: str, last_date: str):
+    def get_events_for_unregistered_cards(self, first_date: str, last_date: str):
+        """
+        :param first_date: first date in format YYYY-MM-DD;
+        :param last_date: last date in format YYYY-MM-DD.
+        :return: list of events for unregistered cards between and including given dates.
+        """
+
         cursor = self._con.cursor()
-        cursor.execute("SELECT DATE(DT), AnyCardId, MIN(TIME(DT)), MAX(TIME(DT)) FROM REG_Event WHERE NOT ISNULL(AnyCardId) "
-                       "AND AnyCardId <> 0 AND AnyCardId NOT IN (SELECT CardId FROM DIR_Card) "
-                       f"AND '{first_date}' <= DT AND DT <= '{last_date}' "
+        cursor.execute("SELECT DATE(DT), AnyCardId, MIN(TIME(DT)), MAX(TIME(DT)) FROM REG_Event "
+                       "WHERE NOT ISNULL(AnyCardId) AND AnyCardId <> 0 "
+                       "AND AnyCardId NOT IN (SELECT CardId FROM DIR_Card) "
+                       f"AND DATE(DT) BETWEEN '{first_date}' AND '{last_date}' "
                        "GROUP BY AnyCardId, DATE(DT) ORDER BY DATE(DT), AnyCardId;")
         rows = cursor.fetchall()
         return list() if rows is None or len(rows) == 0 else rows
