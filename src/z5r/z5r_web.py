@@ -31,6 +31,17 @@ class Z5RWebController:
         self.event_file.close()
 
     @staticmethod
+    def _fix_event_year(event_time):
+        # Z5R-Web stores events without a year and adds the current one when sending them.
+        # When an old buffer is resent after New Year, last year's events come with a future date.
+        if event_time <= datetime.datetime.now() + datetime.timedelta(days=1):
+            return event_time
+        try:
+            return event_time.replace(year=event_time.year - 1)
+        except ValueError:  # February 29
+            return event_time.replace(year=event_time.year - 1, day=28)
+
+    @staticmethod
     def _generate_id():
         return random.randint(0, 2 ** 31 - 1)
 
@@ -99,6 +110,11 @@ class Z5RWebController:
             try:
                 event_time_str = event.get('time')
                 event_time = datetime.datetime.strptime(event_time_str, '%Y-%m-%d %H:%M:%S')
+                fixed_time = self._fix_event_year(event_time)
+                if fixed_time != event_time:
+                    logging.warning('Future event time {} on controller {}, stored as {}]'.format(
+                        event_time, self.sn, fixed_time))
+                    event_time = fixed_time
                 card_str = event.get('card')
                 card = int(card_str, 16)
                 event_type = int(event.get('event'))
