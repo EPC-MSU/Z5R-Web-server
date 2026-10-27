@@ -124,6 +124,7 @@ class DbZ5R:
                        'AnyCardId int null, '
                        'Controller varchar(128) null, '
                        'Flag int null, '
+                       'unique key uq_event (Controller, DT, ID_EventType, AnyCardId, Flag), '
                        'foreign key(ID_EventType) '
                        'references CLS_EventType(ID))')
 
