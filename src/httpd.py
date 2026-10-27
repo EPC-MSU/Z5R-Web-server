@@ -124,7 +124,10 @@ class HTTPRequestHandler(BaseHTTPRequestHandler):
                         logging.error("Unknown answer {} from {} sn {}.".format(msg_json, device_type, sn))
 
                 elif operation == "power_on":  # Power on operation is sent to make initialization
-                    logging.info("Power on from {} sn {} received.".format(device_type, sn))
+                    # Logged as warning to get into z5r.log: shows controller restarts and firmware
+                    logging.warning("Power on from {} sn {}: fw {} conn_fw {} active {} mode {} ip {}".format(
+                        device_type, sn, msg_json.get("fw"), msg_json.get("conn_fw"), msg_json.get("active"),
+                        msg_json.get("mode"), msg_json.get("controller_ip")))
                     z5r_dict[sn].power_on_handler(msg_json, req_id)
                     # Response is not required
 
@@ -180,7 +183,8 @@ def _check_create_db():
 
 def run():
     try:
-        logging.basicConfig(filename='service_data/z5r.log', level=logging.WARNING)
+        logging.basicConfig(filename='service_data/z5r.log', level=logging.WARNING,
+                            format='%(asctime)s %(levelname)s %(message)s')
     except FileNotFoundError as e:
         print(e)
         print('There is no service_data folder in the root of the service folder. '
